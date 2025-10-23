@@ -1,0 +1,100 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+    <meta charset="utf-8">
+    <meta name="google-signin-client_id" 
+          content="9930497055-49savqgpcaeauqr52o5sk857ll8sf1rg.apps.googleusercontent.com">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+
+    <meta http-equiv="Content-Security-Policy" 
+          content="default-src * data: gap: content: https://ssl.gstatic.com https://accounts.google.com; 
+                   style-src * 'unsafe-inline'; 
+                   script-src * 'unsafe-inline' 'unsafe-eval' https://accounts.google.com https://apis.google.com;">
+
+    <script src="cordova.js"></script>
+    <script src="components/loader.js"></script>
+    <link rel="stylesheet" href="components/loader.css">
+    <link rel="stylesheet" href="css/style.css">
+
+    <script src="https://cdn.jsdelivr.net/npm/jwt-decode@3.1.2/build/jwt-decode.min.js"></script>
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+</head>
+<body>
+    <div id="buttonDiv"></div>
+    
+    <p id="fullName"></p>
+    <p id="sub"></p>
+    <p id="given_name"></p>
+    <p id="family_name"></p>
+    <p id="email"></p>
+    <p id="verifiedEmail"></p>
+    <img src="" alt="" id="picture">
+
+    <script>
+        function handleCredentialResponse(response) {
+            console.log('Google Response:', response);
+            
+            const data = jwt_decode(response.credential);
+            console.log('Decoded JWT:', data);
+
+            // Atualiza HTML
+            document.getElementById('fullName').textContent = data.name;
+            document.getElementById('sub').textContent = data.sub;
+            document.getElementById('given_name').textContent = data.given_name;
+            document.getElementById('family_name').textContent = data.family_name;
+            document.getElementById('email').textContent = data.email;
+            document.getElementById('verifiedEmail').textContent = data.email_verified;
+            document.getElementById('picture').src = data.picture;
+
+            // ENVIA PARA O BACKEND
+            fetch('components/login-google.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ token: response.credential })
+            })
+            .then(async res => {
+                const text = await res.text();
+                console.log('Resposta do backend:', text);
+                try {
+                    const json = JSON.parse(text);
+                    if (json.success) {
+                        console.log('Login bem-sucedido:', json);
+                        // REDIRECIONA PARA PRINCIPAL.PHP
+                        window.location.href = 'principal.php';
+                    } else {
+                        console.error('Erro no backend:', json.error);
+                        alert('Erro no login: ' + json.error);
+                    }
+                } catch (e) {
+                    console.error('Resposta não é JSON:', text);
+                    alert('Erro inesperado no login');
+                }
+            })
+            .catch(err => {
+                console.error('Erro na requisição:', err);
+                alert('Erro de conexão');
+            });
+        }
+
+        window.onload = function () {
+            google.accounts.id.initialize({
+                client_id: "9930497055-49savqgpcaeauqr52o5sk857ll8sf1rg.apps.googleusercontent.com",
+                callback: handleCredentialResponse
+            });
+            
+            google.accounts.id.renderButton(
+                document.getElementById("buttonDiv"),
+                {
+                    theme: "outline",
+                    size: "large",
+                    shape: "pill",
+                    text: "continue_with",
+                    logo_alignment: "center"
+                }
+            );
+            
+            google.accounts.id.prompt();
+        }
+    </script>
+</body>
+</html>
